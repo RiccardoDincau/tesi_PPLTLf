@@ -56,7 +56,7 @@ class TSANode:
                 res = t.target
                 break
             
-        assert res != None 
+        assert res != None, str(self.states) + str(self.index) + " " + str(atProp)
         
         return res
     
@@ -92,6 +92,12 @@ class TSA:
         
         self.fromDfa(DFA)
         
+        self.visualize(False, "tsaNoSing", "imgs/trn/")
+
+        self.addSingleton(self.nodes[0], DFA)
+        
+        self.visualize(False, "tsaSing", "imgs/trn/")
+        
         self.computeHeight()
 
         self.balance()
@@ -112,7 +118,7 @@ class TSA:
         """Build the corrseponding TSA of the given DFA."""
         
         root = self.addNewNode(set(range(DFA.statesNumber)))
-        
+        # print("Dfa size:", DFA.statesNumber)
         L: list[TSANode] = [root]
         
         while len(L) > 0:
@@ -138,36 +144,64 @@ class TSA:
                         m_1 = self.addNewNode(F)
                         m_1.addParent(m)
                         
+                        # print("From root:", m_1.states, "(", m_1.index, ")")
+                        
                         L.append(m_1)
                 else:
                     parentTarget = m.parent.computeTransition(set(s))
                     
-                    for node in self.nodes:
-                        ancestors = self.getAncestors(node)
-                        
-                        if node.states == F and parentTarget in ancestors:
-                            m_1 = node
-                            break  
+                    # for node in self.nodes:
+                    #     if node.parent == None: continue
+                    #     ancestors = self.getDescendants(node.parent)
+                    #     if node.states == F and parentTarget in ancestors:
+                    #         m_1 = node
+                    #         break  
+                    
+                    for idx in reversed(self.getDescendants(parentTarget)):
+                        if self.nodes[idx].states == F:
+                            m_1 = self.nodes[idx]
+                            break
                         
                     if m_1 == None:
                         m_1 = self.addNewNode(F)
-                        
                         L.append(m_1)
                         
-                        r = self.deepestDescendentContainingSubset(m.parent.computeTransition(set(s)), F)
+
+                        # r = self.deepestDescendentContainingSubset(m.parent.computeTransition(set(s)), F)
+                        
+                        # print("New Node:", F, "(", m_1.index, ")", "from:", m.states, "(", m.index, ")", "m parent:", m.parent.states, "parent target:",  parentTarget.states, "letter:", s)
+                        # print("desc:", self.getDescendants(parentTarget) ,"r:", r.states, r.states.issuperset(F), r.states.issubset(F))
+                        # for idx in self.getDescendants(parentTarget):
+                        #     print(idx, self.nodes[idx].states.issuperset(F), end =", ")
+                        # print()
+                        # for lam in self.getAncestors(parentTarget):
+                        #     print(lam.states, "(", lam.index ,")", end="; ")
+                        # print()
+                        r: TSANode
+                        for idx in reversed(self.getDescendants(parentTarget)):
+                            if F.issubset(self.nodes[idx].states):
+                                r = self.nodes[idx]
+                                break
                         
                         for idx in r.children.copy():
                             r_1 = self.nodes[idx]
                             if r_1.states.issubset(F):
                                 r_1.addParent(m_1)
+                                self.reorderQueue(L, r_1)
                         
                         m_1.addParent(r)
                         
                 m.addTransition(m_1, set(s))
                     
             L.remove(m)
-            
-        self.addSingleton(root, DFA)
+        self.visualize(False, "tsaNoSing", "imgs/trn/")
+        
+    def reorderQueue(self, Q: list[TSANode], m: TSANode):
+        Q.remove(m)
+        Q.append(m)
+        
+        for cIdx in m.children:
+            self.reorderQueue(Q, self.nodes[cIdx])
         
     def addSingleton(self, r: TSANode, dfa: FiniteAutomaton):
         if len(r.states) == 1:
@@ -202,26 +236,40 @@ class TSA:
                 
                 parentTarget = m.parent.computeTransition(set(s))
                     
-                for node in self.nodes:
-                    ancestors = self.getAncestors(node)
-                    
-                    if node.states == F and parentTarget in ancestors:
-                        m_1 = node
-                        break  
-                        
+                for idx in reversed(self.getDescendants(parentTarget)):
+                    if self.nodes[idx].states == F:
+                        m_1 = self.nodes[idx]
+                        break
+                                
                 if m_1 == None:
                     m_1 = self.addNewNode(F)
+                    L.append(m_1)
+
+                    r: TSANode
+                    for idx in reversed(self.getDescendants(parentTarget)):
+                        if F.issubset(self.nodes[idx].states):
+                            r = self.nodes[idx]
+                            break
                     
-                    n = self.deepestDescendentContainingSubset(m.parent.computeTransition(set(s)), F)
-                    
-                    for idx in n.children.copy():
+                    for idx in r.children.copy():
                         r_1 = self.nodes[idx]
                         if r_1.states.issubset(F):
                             r_1.addParent(m_1)
+                            self.reorderQueue(L, r_1)
                     
-                    m_1.addParent(n)
+                    m_1.addParent(r)
+                    # m_1 = self.addNewNode(F)
                     
-                    L.append(m_1)
+                    # n = self.deepestDescendentContainingSubset(m.parent.computeTransition(set(s)), F)
+                    
+                    # for idx in n.children.copy():
+                    #     r_1 = self.nodes[idx]
+                    #     if r_1.states.issubset(F):
+                    #         r_1.addParent(m_1)
+                    
+                    # m_1.addParent(n)
+                    
+                    # L.append(m_1)
                         
                 m.addTransition(m_1, set(s))
                     
@@ -282,16 +330,7 @@ class TSA:
                 m.height = self.height
 
             self.height += 1
-                        
-        # self.computeHeightRec(self.nodes[0])
-        # self.height = self.nodes[0].height
-        
-        # for i in range(self.height + 1):
-        #     self.heightClasses.append([])
-            
-        # for m in self.nodes:
-        #     self.heightClasses[m.height].append(m)
-            
+       
     def computeHeightRec(self, v: TSANode) -> None:
         """Helper function for computing the height."""
         v.height = 0
@@ -399,18 +438,19 @@ class TSA:
                 for (anc, ap) in newTransitions:
                     m.addTransition(anc, ap)
                     
-    def getDescendants(self, m: TSANode) -> set[int]:
+    def getDescendants(self, m: TSANode) -> list[int]:
         """Returns the inedxes of all the descendants of a node."""
         
-        desc: set[int] = set()
+        desc: list[int] = []
         S: list[int] = [m.index]
         
         while len(S) > 0:
             n = S.pop()
             
-            if not (n in desc):
-                desc.add(n)
-                S.extend(self.nodes[n].children)
+            desc.append(n)
+            
+            for childIdx in self.nodes[n].children:
+                S.append(childIdx)
                 
         return desc
     
@@ -437,7 +477,7 @@ class TSA:
         
         anc: set[TSANode] = set()
         S: list[TSANode] = [m]
-        
+
         while len(S) > 0:
             n = S.pop()
             
@@ -447,7 +487,6 @@ class TSA:
                 
                 if parent != None:
                     S.append(parent)
-                
         return anc
     
     def deepestDescendentContainingSubset(self, m: TSANode, F: set[int]) -> TSANode:
@@ -459,11 +498,27 @@ class TSA:
             
             for child in n[0].children:
                 newDesc = (self.nodes[child], n[1] + 1)
-                if (newDesc[0].states.issubset(F)):
+                if (F.issubset(newDesc[0].states)):
                     S.append(newDesc)
                     
                     if newDesc[1] > deepest[1]:
                         deepest = newDesc
+                    
+        return deepest[0]
+    
+    def deepestDescendent(self, m: TSANode) -> TSANode:
+        deepest = (m, 0)
+        
+        S = [(m, 0)]
+        while len(S) > 0:
+            n = S.pop()
+            
+            for child in n[0].children:
+                newDesc = (self.nodes[child], n[1] + 1)
+                S.append(newDesc)
+                
+                if newDesc[1] > deepest[1]:
+                    deepest = newDesc
                     
         return deepest[0]
         
@@ -483,28 +538,49 @@ class TSA:
         return res
     
     def isomorphicAutomaton(self) -> FiniteAutomaton:
-        fa = FiniteAutomaton(len(self.heightClasses[self.height - 1]), self.atomicProps)
+        fa = FiniteAutomaton(len(self.heightClasses[0][0].states), self.atomicProps)
         
-        nodesToStates: dict[int, int] = {}
+        leafLayer: list[TSANode] = self.heightClasses[self.height - 1]
         
-        index = 0
-        for m in self.heightClasses[self.height - 1]:
-            nodesToStates[m.index] = index
-            index += 1
+        for m in leafLayer:
+            startStateIdx = list(m.states)[0]
             
-        for m in self.heightClasses[self.height - 1]:
-
             for t in m.trans:
-                targetIdx = t.target.index
+                targetNode = t.target
+                letter = t.ap
                 
-                fa.addTransition(fa.states[nodesToStates[m.index]], fa.states[nodesToStates[targetIdx]], t.ap)
-
+                targetStateIdx = list(targetNode.states)[0]
+                
+                fa.addTransition(fa.states[startStateIdx], fa.states[targetStateIdx], letter)
+                
         for q in self.dfaAcceptingstates:
             fa.acceptingStates.append(fa.states[q.index])
 
         fa.initState = fa.states[self.dfaInitstate.index]
-        # print(fa)
-        return fa
+        return fa       
+        
+    # def isomorphicAutomaton(self) -> FiniteAutomaton:
+    #     fa = FiniteAutomaton(len(self.heightClasses[self.height - 1]), self.atomicProps)
+        
+    #     nodesToStates: dict[int, int] = {}
+        
+    #     index = 0
+    #     for m in self.heightClasses[self.height - 1]:
+    #         nodesToStates[m.index] = index
+    #         index += 1
+            
+    #     for m in self.heightClasses[self.height - 1]:
+
+    #         for t in m.trans:
+    #             targetIdx = t.target.index
+                
+    #             fa.addTransition(fa.states[nodesToStates[m.index]], fa.states[nodesToStates[targetIdx]], t.ap)
+
+    #     for q in self.dfaAcceptingstates:
+    #         fa.acceptingStates.append(fa.states[q.index])
+
+    #     fa.initState = fa.states[self.dfaInitstate.index]
+    #     return fa
 
     def addNewNode(self, states: set[int]) -> TSANode:
         """Creates a new node, appends it to the list of nodes and return the newly created state."""
@@ -550,6 +626,7 @@ class TSA:
                 for v in heightClass:
                     S += f" {v.index};"
                 S += "};"
+                
         from datetime import datetime
         S +=  '\tlabelloc="t"; \n' + '\tlabel ="' + str(datetime.now()) + '";\n'
         

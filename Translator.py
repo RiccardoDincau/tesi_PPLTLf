@@ -12,34 +12,39 @@ class Translator:
     def __init__(self) -> None:
         pass
     
-    def ltlToPltl(self, ltlFormula: str) -> PLTLFormula:
+    def ltlToPltl(self, ltlFormula: str, visualizeGraphs: bool = False, timeProc = False) -> tuple[PLTLFormula, tuple[int, int, int] | None]:
+        
+        if timeProc: 
+            import time
+            dfaTime = time.process_time_ns()
         dfa = FiniteAutomaton(formulaStr=ltlFormula).removeUnreachableStates()
-        dfa.visualize("ltlToPltlDfa", "imgs/trn/")
-    
+        if timeProc:dfaTime = time.process_time_ns() - dfaTime
+        dfa.visualize("dfa", "imgs/trn/")
+        if timeProc: CDTime = time.process_time_ns()
         CD = CascadeDecomposition(dfa)
+        if timeProc: CDTime = time.process_time_ns() - CDTime
         
-        CD.tsa.visualize(True, "TSA", "imgs/trn/")
+        # CD.visualize("CD", "imgs/trn")
+        # print(CD)
         
-        CD.tsa.isomorphicAutomaton().visualize("TSAisoFA", "imgs/trn/")    
-        
-        CD.visualize("CD", "imgs/trn/")
-        
-        CD.homomorphicAutomaton().visualize("CDisoFA", "imgs/trn/")  
-        # CD.homomorphicAutomatonPhi().visualize("CDisoFA2", "imgs/trn/")  
-        # print(CD.homomorphicAutomatonPhi())
-        # print("CD phi:", CD.phi)
-        # for k in CD.phi.keys():
-        #     print(k,"->", CD.phi[k].index)
-        
-        # for CA in CD.CAs:
-        #     for state in CA.Q:
-        #         print(chr(ord("A") + state.totalIndex), end = "")
-        #         # print(CA.computeStateIns(state.index))
-        #         # print(CA.computeStateOuts(state.index))
-        #         print(" --> ", self.convertPltlToString(CD.CAStateFormula(state.totalIndex, state.index)))
-        
-        # return PltlTrue()
-        return CD.synthetizeFormula()
+        if visualizeGraphs:
+            dfa.visualize("ltlToPltlDfa", "imgs/trn/")
+            CD.tsa.visualize(True, "TSA", "imgs/trn/")
+            
+            CD.tsa.isomorphicAutomaton().removeUnreachableStates().visualize("TSAisoFA", "imgs/trn/")    
+            
+            CD.visualize("CD", "imgs/trn/")
+            
+            CD.homomorphicAutomaton().visualize("CDisoFA", "imgs/trn/")  
+            CD.homomorphicAutomatonPhi().visualize("CDisoFA2", "imgs/trn/") 
+         
+        if timeProc: phiTime = time.process_time_ns()
+        phi = CD.synthetizeFormula()
+        if timeProc: phiTime = time.process_time_ns() - phiTime
+            
+        if timeProc:
+            return phi, (dfaTime, CDTime, phiTime)
+        return phi, None
         
     def pltlToLtl(self, formula: str) -> LTLFormula:
         pltlF = parse_pltl(formula)
@@ -464,7 +469,6 @@ class Translator:
             S = f"({arg1} S {arg2})"
         
         return S
-        
     
     def blackEquivalence(self, f1: LTLFormula, f2: PLTLFormula) -> str:
         return "(" + self.LTLtoBlackSyntax(f1) + ") <-> (True U (" + self.PLTLtoBlackSyntax(f2) + " && !X(True) ))"
@@ -476,50 +480,14 @@ class Translator:
 if __name__ == "__main__":
     from pylogics.parsers import parse_ltl
     
-    # formula = "true U (b || a)"
-    # formula = "a U b"
-    formula = "b"
-    # formula = "X (a)"
-    # formula = "X(a) U b"
-    # formula = "X(a) && X(!b)"
-    # formula = "(a || b) U c"
-    # formula = "a U b"
-    # formula = "true U (a)"
-    # formula = "true S (a)"
-    # formula = "true U (X(a))"
-    # formula = "true U (X(a))"
-    formula = "a U b || c"
-    # formula = "X(a)"
+    formula = "X(a) && X(!b)"
+    formula = "X(X(a)) U X(X(b))"
+    formula = "((X(a) U (!b)) && (true U X(b)))"
+    # formula = "(X((X(b))) U X(X(X(a))))"
+    formula = "((!X(X(b))) || ((X(true) && X(b)) U X(X(a))))"
     
     formulaParsed = parse_ltl(formula)
-        #((b) U ((b))))
-    # print("Translating:", formula)
+
     T = Translator()
-    trans = T.ltlToPltl(formula)
-    # print("F:", trans)
-    # print("PltlFormula:", trans)
-    # print("F:", trans)
-    # print("PltlFormula:", T.convertPltlToString(trans))
-    # print("Black syntax:", T.PLTLtoBlackSyntax(trans))
+    trans, _ = T.ltlToPltl(formula, visualizeGraphs=False)
     print(T.blackEquivalence(formulaParsed, trans))
-    # print("Equiv:", T.blackEquivalence(formulaParsed, trans))
-    # print(T.blackValidity(formulaParsed, trans))
-    
-    # print(T.LTLtoBlackSyntax(Next(LtlFalse())))
-    
-    # print("Black weak:", T.PLTLtoBlackSyntax(WeakSince(PltlFalse(), PltlFalse())))
-    
-    # trans = T.pltlToLtl(formula)
-    # print("Ltl:", T.convertLtlToString(trans))
-    # (false || !(true S false)
-    # ((true S (true) && (true S ((b && ( (!(true S false) || !(true S false) )))))
-    # !((b) <-> (True S (( (True S ((b && (!((True)) S False) || ( !(True S (!(!((True)))   ))))))))))
-    
-    # ((b) <-> (True U (
-        # ((True S (Y(True))
-        # ) 
-    #   && (True S ((b && Y((( ( False S False ) || !((True S ((!(b) && Y(True)) || (b && Y(True)))  ))))))))) && !X(True) )))
-    
-    
-    
-    

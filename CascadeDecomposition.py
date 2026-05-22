@@ -17,6 +17,8 @@ class CascadeState:
         self.totalIndex = -1
         self.tsaNode = tsaNode
         
+        self._cachedFormula: PLTLFormula | None = None
+        
 class CascadeAutomaton:
     def __init__(self, layer: int, parentCA: "CascadeAutomaton | None", tsa: TSA) -> None:
         """A semi-automaton representing a layer of a cascade decomposition."""
@@ -24,7 +26,7 @@ class CascadeAutomaton:
         self.tsa = tsa
         self.parentCA = parentCA
         self.atomicProps: set[str] = tsa.atomicProps
-        
+            
         # Layer number in the cascade decomposition
         self.layer = layer
         
@@ -306,7 +308,6 @@ class CascadeDecomposition:
         
         # Holonomy three associated to the automaton
         self.tsa = TSA(dfa)
-        self.tsa.visualize(True, "TSA_in_CD", "imgs/trn/")
         
         self.dfaStatesNumber = dfa.statesNumber
         self.dfaAcceptingStates = dfa.acceptingStates
@@ -324,8 +325,6 @@ class CascadeDecomposition:
             for q in CA.Q:
                 self.stateToCa[q.totalIndex] = CA
     
-        self.visualizeWithTsa("withTSA", "imgs/trn/")
-        
         self.phiInv = self.computePhiInv()
         self.phi: dict[tuple[int, ...], State] = self.computePhi()
             
@@ -408,6 +407,11 @@ class CascadeDecomposition:
         
         CA = self.stateToCa[totalIndex]
         
+        if CA.Q[CAindex]._cachedFormula is not None:
+            return CA.Q[CAindex]._cachedFormula
+        
+        assert CA.parentCA != None
+        
         # Set of transition entering the automaton
         ins = CA.computeStateIns(CAindex)
         
@@ -454,10 +458,14 @@ class CascadeDecomposition:
                 
             outFromula = Or(outFromula, f)
         
-        if self.dfa.initState.index in CA.Q[CAindex].tsaNode.states:
-            return Or(Since(Not(outFromula), inFromula), Not(Since(PltlTrue(), (outFromula)))) 
         
-        return Since(Not(outFromula), inFromula)
+        if self.dfa.initState.index in CA.Q[CAindex].tsaNode.states:
+            stateFormula = Or(Since(Not(outFromula), inFromula), Not(Since(PltlTrue(), (outFromula)))) 
+        stateFormula =  Since(Not(outFromula), inFromula)
+        
+        CA.Q[CAindex]._cachedFormula = stateFormula
+        
+        return stateFormula
     
     def propIntToFormula(self, propInt: set[str]) -> PLTLFormula:
         """Converts a propositional interpretation to a PLTLf formula."""
@@ -478,25 +486,7 @@ class CascadeDecomposition:
         assert res != None, print("There is not an atomic proposition!")
         
         return res
-        
-    #     name: str = ""
-    #     for s in self.tsa.atomicProps:
-    #         f: str
-    #         if s in propInt:
-    #             f = s
-    #         else:
-    #             f = f""
-            
-    #         if name == "None":
-    #             name = f
-    #         else:
-    #             name = f"{name}{f}"
-                
-    #     if name == "":
-    #         name = "empt"
-        
-    #     return PltlAtomic(name)
-
+   
     def computePhiInv(self) -> list[list[tuple[int, ...]]]:
         """Computes the mapping from states in the DFA to configuration representing 
         that state.
